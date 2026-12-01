@@ -34,8 +34,70 @@ every page has to fit inside 436px.
 
 ## Run
 
+For a full walkthrough from a clean machine, see [SETUP.md](SETUP.md).
+
+### Prerequisites
+
+- **Node.js** 8.10+ (`engines`); developed on Node 26.
+- **aiot-toolkit** — installed locally as a dev dependency, so `npx aiot …` works
+  without a global install. A global copy (`npm i -g aiot-toolkit`) is only needed
+  if you want the bare `aiot` command.
+- For the emulator: Xiaomi's Vela simulator, created by the toolkit itself
+  (`npx aiot createVVD`). It downloads on first use.
+- For a real watch: the device in developer mode and connected over USB/ADB, plus
+  the quick-app debugger installed on it (`npx aiot installDbgAndMkp`).
+
+### Install
+
 ```
 npm install
-npm run start   # build and install on a connected watch or Vela emulator
-npm run build   # build the .rpk only
 ```
+
+### Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run start` | Builds and launches on the Vela emulator, watching `src/` for changes |
+| `npm run build` | Debug build into `build/`, plus the `.rpk` in `dist/` |
+| `npm run release` | Release-mode build of the `.rpk` |
+| `npm run lint` | ESLint over `src/` (`.ux` and `.js`), with `--fix` |
+
+### On the emulator
+
+```
+npx aiot createVVD     # first time only — creates the Vela virtual device
+npm run start          # builds, boots the emulator, installs and runs
+```
+
+`start` stays attached and rebuilds on save, so edits to
+`src/pages/index/index.ux` reload without restarting.
+
+### On a real watch
+
+Only the devices listed above support third-party quick apps; a Band will not work.
+
+```
+npx aiot getConnectedDevices   # confirm the watch is visible
+npx aiot installDbgAndMkp      # one-time: install the quick-app debugger
+npm run build                  # produces dist/com.fajimobile.vitaliqapp.debug.1.0.0.rpk
+```
+
+Then push the `.rpk` with the debugger on the watch, or let `npm run start` install
+it directly while the device is connected.
+
+### Output
+
+- `build/` — compiled JS and assets (gitignored)
+- `dist/com.fajimobile.vitaliqapp.debug.<version>.rpk` — the installable package
+  (gitignored), signed with the toolkit's bundled **debug** key
+
+### Troubleshooting
+
+- **Emulator never appears** — delete and recreate it: `npx aiot deleteVVD` then
+  `npx aiot createVVD`.
+- **Device not found** — check `adb devices` first; the toolkit only sees what ADB
+  sees.
+- **Blank or clipped page** — the watch screen is 480px and the page dots take
+  44px; content over 436px tall gets cut. See [Layout](#layout).
+- **Stale build after switching branches** — remove `build/` and `dist/`, then
+  rebuild.

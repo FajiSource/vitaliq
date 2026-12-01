@@ -155,6 +155,7 @@
 <script>
 import theme from '../../common/theme.js'
 import data from '../../common/data.js'
+import { refresh, subscribe, sourceLabel } from '../../common/store.js'
 
 const BREATH_SECONDS = 4
 // Readiness, Sleep, Heart, Body, Activity, Pattern. Matches FACE_COUNT in the phone app.
@@ -214,6 +215,8 @@ export default {
     activity: data.activity,
     pattern: data.pattern,
     safety: data.safety,
+    // What the numbers on screen actually are. Updated by applyReadings().
+    sourceLabel: 'DEMO DATA',
     sleepBars: data.sleep.bars.map(bar => ({
       h: Math.round(bar.h * 1.3),
       c: bar.k === 'deep' ? theme.accent : bar.k === 'rem' ? theme.sleepRem : theme.sleepLight
@@ -241,9 +244,64 @@ export default {
     this.updateClock()
     this.clockTimer = setInterval(() => this.updateClock(), 1000)
     this.fillRing(0)
+
+    // The store picks the best available transport. Today that is always the
+    // sample set, because no phone channel exists yet - but the faces no longer
+    // read the sample file directly, so adding a real transport changes nothing
+    // here. See common/transport.js.
+    this.unsubscribe = subscribe(state => this.applyReadings(state))
+    refresh()
+  },
+
+  /**
+   * Copies a store result onto the face fields. It only writes what the result
+   * actually contains: a transport that supplies heart but not sleep leaves the
+   * sleep face as it was rather than blanking it.
+   */
+  applyReadings(state) {
+    this.sourceLabel = sourceLabel()
+    const r = state.readings
+    if (!r) return
+    if (r.readiness) this.readiness = r.readiness
+    if (r.sleep) {
+      this.sleep = r.sleep
+      if (r.sleep.bars) {
+        this.sleepBars = r.sleep.bars.map(bar => ({
+          h: Math.round(bar.h * 1.3),
+          c: bar.k === 'deep' ? theme.accent : bar.k === 'rem' ? theme.sleepRem : theme.sleepLight
+        }))
+      }
+    }
+    if (r.heart) {
+      this.heart = r.heart
+      if (r.heart.trace && r.heart.trace.length) {
+        this.heartOptions = {
+          xAxis: { min: 0, max: r.heart.trace.length - 1, display: false },
+          yAxis: {
+            min: Math.min(...r.heart.trace) - 2,
+            max: Math.max(...r.heart.trace) + 2,
+            display: false
+          },
+          series: { lineStyle: { width: '4px', smooth: true } }
+        }
+        this.heartDatasets = [
+          { strokeColor: theme.accent, fillColor: theme.bg, data: r.heart.trace, gradient: false }
+        ]
+      }
+    }
+    if (r.body) this.body = r.body
+    if (r.activity) {
+      this.activity = r.activity
+      this.stepsPercent = Math.round((r.activity.steps / r.activity.goal) * 100)
+      this.stepsLabel = groupDigits(r.activity.steps)
+      this.goalLabel = groupDigits(r.activity.goal)
+    }
+    if (r.pattern) this.pattern = r.pattern
+    if (r.safety) this.safety = r.safety
   },
 
   onDestroy() {
+    if (this.unsubscribe) this.unsubscribe()
     clearInterval(this.clockTimer)
     clearInterval(this.breathTimer)
     Object.keys(this.tweens).forEach(key => clearInterval(this.tweens[key]))

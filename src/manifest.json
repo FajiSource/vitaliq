@@ -12,6 +12,12 @@
   "features": [
     {
       "name": "system.router"
+    },
+    {
+      "name": "system.interconnect"
+    },
+    {
+      "name": "system.vibrator"
     }
   ],
   "config": {
